@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#04100c">
+  <title>نظام كشف الباركود الرقمي</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="الباركود">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="bg-glow" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
+        <path d="M6 14V8a2 2 0 0 1 2-2h6M34 6h6a2 2 0 0 1 2 2v6M42 34v6a2 2 0 0 1-2 2h-6M14 42H8a2 2 0 0 1-2-2v-6"
+              fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+        <path d="M14 15v18M19 15v18M24 15v18M29 15v18M34 15v18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+      </svg>
+      <div>
+        <h1>نظام كشف <span>الباركود الرقمي</span></h1>
+        <small id="engineName">جاري تجهيز المحرك…</small>
+      </div>
+    </div>
+    <div class="top-right">
+      <button class="mini install" id="btnInstall" hidden>⬇ تثبيت التطبيق</button>
+      <span class="net" id="netBadge" hidden>بدون اتصال</span>
+      <div class="status" id="status" data-state="idle"><i></i><span id="statusText">متوقف</span></div>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-view="scan" role="tab">📷 مسح الباركود</button>
+    <button class="tab" data-view="receipts" role="tab">🧾 الفواتير</button>
+    <button class="tab" data-view="pos" role="tab">🛒 نقطة البيع <span class="badge" id="posBadge" hidden></span></button>
+  </nav>
+  <div class="assign-banner" id="assignBanner" hidden>
+    <span id="assignText"></span>
+    <button class="mini" id="assignCancel">إلغاء</button>
+  </div>
+
+  <main class="layout" id="scanView" data-pane="scan">
+    <!-- الكاميرا (تُنقل إلى تبويب نقطة البيع عند فتحه) -->
+    <section class="card viewer" id="viewerCard">
+      <div class="card-title"><span class="dot"></span> الكاميرا <em id="fps"></em></div>
+      <div class="stage" id="stage">
+        <video id="video" playsinline muted autoplay></video>
+        <canvas id="overlay"></canvas>
+        <div class="reticle" id="reticle">
+          <span></span><span></span><span></span><span></span>
+          <div class="scanline"></div>
+        </div>
+        <div class="placeholder" id="placeholder">
+          <svg viewBox="0 0 24 24"><path d="M4 7h3l2-2h6l2 2h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+          <p>اضغط «تشغيل الكاميرا» لبدء المسح</p>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button class="btn primary" id="btnScan">
+          <svg viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <span>تشغيل الكاميرا</span>
+        </button>
+        <button class="btn blue" id="btnUpload">
+          <svg viewBox="0 0 24 24"><path d="M12 16V5m0 0-4 4m4-4 4 4M5 15v3a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>رفع صورة</span>
+        </button>
+        <button class="btn ghost icon" id="btnTorch" hidden title="الكشاف">
+          <svg viewBox="0 0 24 24"><path d="M9 2h6l-1 7h-4zM8 9h8v3l-2 3v7h-4v-7l-2-3z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+        </button>
+        <button class="btn ghost icon" id="btnSwitch" hidden title="تبديل الكاميرا">
+          <svg viewBox="0 0 24 24"><path d="M4 8h12l-3-3M20 16H8l3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button class="btn ghost icon" id="btnSound" title="الصوت" aria-pressed="true">
+          <svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10zM16 9a4 4 0 0 1 0 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>
+        </button>
+        <input type="file" id="fileInput" accept="image/*" hidden>
+      </div>
+    </section>
+
+    <!-- النتائج -->
+    <aside class="side">
+      <section class="card result" id="resultCard" data-state="empty">
+        <div class="result-head">
+          <div class="check"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <h2 id="resultTitle">بانتظار الباركود…</h2>
+        </div>
+        <div class="code" id="resultCode">— — — —</div>
+        <div class="meta">
+          <span>الصيغة: <b id="resFormat">—</b></span>
+          <span>التحقق: <b id="resCheck">—</b></span>
+        </div>
+        <div class="row-actions">
+          <button class="mini" id="btnCopy">نسخ</button>
+          <button class="mini" id="btnReset">إعادة ضبط</button>
+        </div>
+      </section>
+
+      <section class="card product" id="productCard">
+        <div class="card-title"><span class="dot"></span> معلومات المنتج</div>
+        <div class="product-body">
+          <div class="thumb" id="pThumb"><svg viewBox="0 0 24 24"><path d="M4 8l8-4 8 4v8l-8 4-8-4z M4 8l8 4 8-4M12 12v8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></div>
+          <dl>
+            <div><dt>المنتج</dt><dd id="pName">—</dd></div>
+            <div><dt>العلامة</dt><dd id="pBrand">—</dd></div>
+            <div><dt>الفئة</dt><dd id="pCat">—</dd></div>
+            <div id="pPriceRow" hidden><dt>السعر</dt><dd id="pPrice">—</dd></div>
+          </dl>
+        </div>
+        <p class="src" id="pSource" hidden></p>
+        <div class="row-actions start">
+          <button class="mini" id="btnEditProduct" disabled>＋ حفظ في منتجاتي</button>
+          <button class="mini" id="btnImport">استيراد</button>
+          <button class="mini" id="btnExportDb">تصدير</button>
+          <input type="file" id="dbFile" accept=".csv,.json,text/csv,application/json" hidden>
+        </div>
+        <form class="manual" id="manualForm">
+          <input id="manualInput" inputmode="numeric" placeholder="أدخل رقم الباركود يدوياً" autocomplete="off">
+          <button class="mini" type="submit">بحث</button>
+        </form>
+      </section>
+
+      <section class="card history">
+        <div class="card-title">
+          <span class="dot"></span> سجل المسح
+          <span class="spacer"></span>
+          <button class="mini" id="btnExport">تصدير CSV</button>
+          <button class="mini danger" id="btnClear">مسح</button>
+        </div>
+        <ol id="historyList"></ol>
+        <p class="empty" id="historyEmpty">لا توجد عمليات مسح بعد.</p>
+      </section>
+    </aside>
+  </main>
+
+  <!-- ===== الفواتير ===== -->
+  <main class="receipts" id="receiptView" data-pane="receipts" hidden>
+    <section class="card">
+      <div class="card-title"><span class="dot"></span> مسح فاتورة</div>
+      <p class="hint-p">صوّر الفاتورة أو ارفعها؛ تُقرأ البنود والأسعار وتُطابَق مع منتجاتك لتحديث الأسعار تلقائياً.</p>
+      <div class="r-actions">
+        <button class="btn primary" id="btnReceiptPick"><span>📷 تصوير / رفع فاتورة</span></button>
+        <button class="btn ghost" id="rManual"><span>✎ إدخال يدوي</span></button>
+        <input type="file" id="receiptFile" accept="image/*" hidden>
+      </div>
+      <img id="receiptPreview" class="r-preview" alt="معاينة الفاتورة" hidden>
+      <p class="src" id="receiptStatus" hidden></p>
+    </section>
+
+    <section class="card" id="receiptEditor" hidden>
+      <div class="card-title"><span class="dot"></span> مراجعة البنود <em>عدّل أي خطأ قبل الحفظ</em></div>
+      <div class="r-meta">
+        <label>المتجر <input id="rShop" maxlength="80"></label>
+        <label>التاريخ <input id="rDate" type="date"></label>
+        <label>العملة <input id="rCur" maxlength="4" placeholder="MAD"></label>
+      </div>
+      <div class="table-wrap">
+        <table class="rtable">
+          <thead><tr><th></th><th>البند</th><th>الكمية</th><th>السعر</th><th>الربط بمنتجاتك</th><th></th></tr></thead>
+          <tbody id="rItems"></tbody>
+        </table>
+      </div>
+      <p class="r-warn" id="rWarn" hidden></p>
+      <div class="r-sum"><span id="rSum">—</span></div>
+      <div class="r-actions">
+        <button class="mini" id="rAdd">＋ إضافة بند</button>
+        <span class="spacer"></span>
+        <button class="mini" id="rDiscard">تجاهل</button>
+        <button class="mini ok" id="rSave">حفظ الفاتورة وتحديث الأسعار</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-title"><span class="dot"></span> الفواتير المحفوظة
+        <span class="spacer"></span>
+        <button class="mini" id="rExport">تصدير CSV</button>
+      </div>
+      <ol id="rHistory" class="r-history"></ol>
+      <p class="empty" id="rHistoryEmpty">لا توجد فواتير محفوظة بعد.</p>
+      <p class="r-total" id="rHistoryTotal" hidden></p>
+    </section>
+  </main>
+
+  <!-- ===== نقطة البيع ===== -->
+  <main class="pos" id="posView" data-pane="pos" hidden>
+    <div class="pos-alert" id="posAlert" hidden>
+      <span id="posAlertText"></span>
+      <button class="mini" id="posAlertShow">عرض المنتجات</button>
+    </div>
+    <div class="pos-grid">
+      <div class="pos-col">
+        <div id="posViewerSlot"></div>
+
+        <section class="card cart">
+          <div class="card-title"><span class="dot"></span> سلة البيع
+            <span class="spacer"></span>
+            <button class="mini" id="posSettingsBtn" type="button">⚙ إعدادات</button>
+            <button class="mini danger" id="posClear" type="button">تفريغ</button>
+          </div>
+          <form class="pos-add" id="posAddForm" autocomplete="off">
+            <input id="posCode" placeholder="امسح الباركود أو اكتب رقمه / اسم المنتج" enterkeyhint="done" aria-label="باركود أو اسم المنتج">
+            <button class="mini ok" type="submit">إضافة</button>
+          </form>
+          <div class="pos-suggest" id="posSuggest" hidden></div>
+          <ul class="pos-lines" id="posLines"></ul>
+          <p class="empty" id="posEmpty">السلة فارغة — امسح منتجاً للبدء.</p>
+
+          <div class="pos-totals">
+            <div><span>المجموع الفرعي</span><b id="posSubtotal">0.00</b></div>
+            <div class="disc-row"><span>الخصم</span>
+              <span class="disc-in"><input id="posDiscVal" inputmode="decimal" dir="ltr" placeholder="0" aria-label="قيمة الخصم"><select id="posDiscType" aria-label="نوع الخصم"><option value="pct">%</option><option value="amt">مبلغ</option></select></span>
+              <b id="posDiscAmt">0.00</b></div>
+            <div><span id="posTaxLabel">الضريبة</span><b id="posTax">0.00</b></div>
+            <div class="grand"><span>الإجمالي</span><b id="posTotal">0.00</b></div>
+          </div>
+
+          <div class="pos-methods" id="posMethods" role="radiogroup" aria-label="طريقة الدفع">
+            <button type="button" class="chip active" data-m="cash" role="radio" aria-checked="true">💵 نقداً</button>
+            <button type="button" class="chip" data-m="card" role="radio" aria-checked="false">💳 بطاقة</button>
+            <button type="button" class="chip" data-m="mobile" role="radio" aria-checked="false">📱 محفظة</button>
+          </div>
+          <div class="pos-tender" id="posTenderRow">
+            <label>المبلغ المستلم <input id="posTender" inputmode="decimal" dir="ltr" placeholder="اتركه فارغاً = المبلغ المضبوط"></label>
+            <div class="change" id="posChangeBox">الباقي: <b id="posChange">0.00</b></div>
+          </div>
+          <button class="btn primary pos-pay" id="posPay" type="button" disabled><span>✔ إتمام البيع</span></button>
+        </section>
+      </div>
+
+      <div class="pos-col">
+        <section class="card">
+          <div class="card-title"><span class="dot"></span> حالة المخزون
+            <span class="spacer"></span>
+            <select id="invFilter" class="mini-select" aria-label="تصفية"><option value="all">الكل</option><option value="alerts">التنبيهات فقط</option></select>
+          </div>
+          <div class="inv-summary" id="invSummary"></div>
+          <input id="invSearch" class="inv-search" placeholder="ابحث في المنتجات…" aria-label="بحث في المنتجات">
+          <ul class="inv-list" id="invList"></ul>
+          <p class="empty" id="invEmpty" hidden></p>
+        </section>
+
+        <section class="card">
+          <div class="card-title"><span class="dot"></span> تقرير المبيعات
+            <span class="spacer"></span>
+            <input type="date" id="repDate" class="mini-date" aria-label="اليوم">
+          </div>
+          <div class="kpis" id="repKpis"></div>
+          <div class="rep-methods" id="repMethods"></div>
+          <h4 class="sub">الأكثر مبيعاً</h4>
+          <ol class="rep-top" id="repTop"></ol>
+          <h4 class="sub">فواتير اليوم</h4>
+          <ul class="rep-list" id="repList"></ul>
+          <p class="empty" id="repEmpty">لا توجد مبيعات في هذا اليوم.</p>
+          <p class="r-warn" id="repWarn" hidden></p>
+          <div class="r-actions">
+            <button class="mini" id="repExport" type="button">تصدير CSV لليوم</button>
+            <button class="mini" id="repPrint" type="button">🖨 طباعة التقرير</button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <dialog id="setDialog">
+    <form id="setForm" method="dialog" autocomplete="off">
+      <h3>إعدادات نقطة البيع</h3>
+      <p class="dlg-sub" id="setNote" hidden>اضبط بيانات متجرك قبل أول بيع — تظهر على الإيصال وتدخل في حساب الضريبة.</p>
+      <label>اسم المتجر (يظهر على الإيصال) <input id="sStore" maxlength="60"></label>
+      <div class="two">
+        <label>العملة <input id="sCur" maxlength="6" dir="ltr"></label>
+        <label>نسبة الضريبة % <input id="sTaxRate" inputmode="decimal" dir="ltr" placeholder="0"></label>
+      </div>
+      <label>طريقة الضريبة
+        <select id="sTaxMode"><option value="add">تُضاف فوق أسعار المنتجات</option><option value="included">أسعار المنتجات شاملة الضريبة</option></select>
+      </label>
+      <label>حدّ تنبيه المخزون الافتراضي <input id="sLow" inputmode="numeric" dir="ltr"></label>
+      <label>سطر أسفل الإيصال <input id="sFooter" maxlength="80"></label>
+      <div class="bk">
+        <button type="button" class="mini" id="bkExport">⬇ نسخة احتياطية (JSON)</button>
+        <button type="button" class="mini" id="bkImport">⬆ استعادة نسخة</button>
+        <input type="file" id="bkFile" accept=".json,application/json" hidden>
+      </div>
+      <div class="dlg-actions">
+        <button type="submit" class="mini ok">حفظ</button>
+        <button type="button" class="mini" id="setCancel">إلغاء</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="stockDialog">
+    <form id="stockForm" method="dialog" autocomplete="off">
+      <h3>استلام مخزون</h3>
+      <p class="dlg-sub" id="stName"></p>
+      <label>الكمية المستلمة (سالب للتصحيح) <input id="stQty" inputmode="numeric" dir="ltr" required></label>
+      <div class="dlg-actions">
+        <button type="submit" class="mini ok">تأكيد</button>
+        <button type="button" class="mini" id="stCancel">إلغاء</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="saleDialog" class="wide" aria-label="الإيصال">
+    <div id="saleSheet"></div>
+    <div class="dlg-actions center">
+      <button type="button" class="mini ok" id="saleNew">بيع جديد</button>
+      <button type="button" class="mini" id="salePrint">🖨 طباعة الإيصال</button>
+    </div>
+  </dialog>
+
+  <div id="printArea" aria-hidden="true"></div>
+
+  <dialog id="prodDialog">
+    <form id="prodForm" method="dialog" autocomplete="off">
+      <h3 id="dlgTitle">منتج جديد</h3>
+      <label>الباركود <input id="fCode" readonly dir="ltr"></label>
+      <label>اسم المنتج <input id="fName" required maxlength="120"></label>
+      <label>العلامة التجارية <input id="fBrand" maxlength="80"></label>
+      <label>الفئة <input id="fCat" maxlength="80"></label>
+      <label>السعر <input id="fPrice" inputmode="decimal" dir="ltr" placeholder="0.00"></label>
+      <div class="two">
+        <label>المخزون الحالي <input id="fStock" inputmode="numeric" dir="ltr" placeholder="فارغ = بدون تتبّع"></label>
+        <label>حدّ التنبيه <input id="fMin" inputmode="numeric" dir="ltr" placeholder="افتراضي"></label>
+      </div>
+      <div class="dlg-actions">
+        <button type="submit" class="mini ok">حفظ</button>
+        <button type="button" class="mini" id="dlgCancel">إلغاء</button>
+        <button type="button" class="mini danger" id="dlgDelete" hidden>حذف</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="app.js" defer></script>
+  <script src="receipts.js" defer></script>
+  <script src="pos-core.js" defer></script>
+  <script src="pos.js" defer></script>
+</body>
+</html>
